@@ -1,0 +1,23 @@
+{
+  "name": "hotel-herencia",
+  "version": "1.0.0",
+  "description": "Sitio web y reservas en línea de Hotel Herencia (Chillán)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch-path=server --watch server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "db:setup": "node --env-file-if-exists=.env server/setup-db.js",
+    "db:demo": "node --env-file-if-exists=.env server/demo-data.js",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "nodemailer": "^10.6.4",
+    "pg": "^8.23.1"
+  }
+}

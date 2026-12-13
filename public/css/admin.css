@@ -1,0 +1,480 @@
+/* ==========================================================================
+   Panel de recepción — mismos colores y tipografías del sitio
+   ========================================================================== */
+:root {
+  --cream: #F7F2E9;
+  --sand: #F0E7D9;
+  --surface: #FEFCF6;
+  --green: #173326;
+  --green-hover: #23473A;
+  --rust: #8A4B2F;
+  --sage: #E2EBE5;
+  --ink: #1F201C;
+  --text: #54564E;
+  --line: #E3E1DB;
+  --line-strong: #DDD8D0;
+  --danger: #A8402F;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--text);
+  font: 15px/1.5 "Manrope", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { margin: 0; color: var(--ink); }
+h1 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 2rem; font-weight: 600; }
+h2 { margin: 28px 0 12px; font-size: 1.1rem; }
+h3 { margin: 22px 0 10px; font-size: 1rem; }
+a { color: var(--green); }
+code { padding: 1px 6px; border-radius: 6px; background: var(--sand); font-size: .9em; }
+.muted { color: var(--text); font-size: .875rem; }
+small { font-size: .8125rem; }
+
+/* Barra superior */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--green);
+  text-decoration: none;
+}
+.brand span { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.4rem; font-weight: 600; }
+.brand small {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sage);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.tabs { display: flex; gap: 4px; margin-left: auto; }
+.tabs a {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap; /* en celular la barra se desplaza; "Ocupación y Disponibilidad" no se parte */
+}
+.tabs a:hover { background: var(--sand); }
+.tabs a[aria-current="page"] { background: var(--green); color: #fff; }
+.topbar__session { display: flex; align-items: center; gap: 10px; }
+.topbar__role { color: var(--text); font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+
+.page { max-width: 1200px; margin: 0 auto; padding: 28px 24px 64px; }
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.pager { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Botones y campos */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  font: 600 .9rem/1 "Manrope", system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn--primary { background: var(--green); color: #fff; }
+.btn--primary:hover { background: var(--green-hover); }
+.btn--ghost { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+.btn--ghost:hover { border-color: var(--green); }
+.btn--danger { background: var(--danger); color: #fff; }
+.btn--sm { min-height: 32px; padding: 0 12px; font-size: .8125rem; }
+
+input, select, textarea {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #C9CCC3;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+.field { display: grid; gap: 6px; }
+.field span { color: var(--ink); font-size: .8125rem; font-weight: 700; }
+.stack { display: grid; gap: 16px; }
+
+.card {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.card h2, .card h3 { margin-top: 0; }
+.card--narrow { max-width: 420px; margin: 60px auto; }
+.card--narrow h1 { margin-bottom: 16px; }
+
+.grid-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.grid-form .field--wide { grid-column: span 2; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }
+.filters input[type="search"] { flex: 1 1 320px; }
+
+/* Avisos */
+.alert { margin: 14px 0; padding: 12px 16px; border-radius: 12px; font-weight: 600; }
+.alert--ok { background: var(--sage); color: var(--green); }
+.alert--error { background: #F8E9E4; color: #7A2E20; }
+
+/* Tablas */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.table th, .table td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--sand);
+  color: var(--ink);
+  font-size: .75rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table td input { width: 110px; }
+.table .empty { padding: 28px; color: var(--text); text-align: center; }
+.table .note { color: var(--rust); }
+.is-cancelled td { color: #9A9B95; text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .2); }
+.is-cancelled td:nth-last-child(-n + 2) { text-decoration: none; }
+
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.badge--ok { background: var(--sage); color: var(--green); }
+.badge--off { background: #EEE; color: #777; }
+.badge--stay { background: var(--rust); color: #fff; }
+
+/* Ocupación */
+.table--occupancy td { text-align: center; white-space: nowrap; }
+.table--occupancy thead th:not(:first-child) { text-align: center; }
+.table--occupancy th[scope="row"] { white-space: nowrap; text-transform: capitalize; }
+.table--occupancy td strong { font-size: 1rem; color: var(--green); }
+.table--occupancy td.is-low { background: #FBF3E6; }
+.table--occupancy td.is-low strong { color: var(--rust); }
+.table--occupancy td.is-full { background: #F8E9E4; }
+.table--occupancy td.is-full strong { color: var(--danger); }
+.table--occupancy tr.is-today th { color: var(--green); font-weight: 800; }
+.occupancy-section { margin-top: 40px; scroll-margin-top: 16px; }
+.occupancy-section h2 { margin: 0; }
+/* Vista previa: desde la 6ª noche las filas se ocultan hasta abrir "Mostrar más" */
+.occupancy:not(:has(> .more[open])) .table--occupancy tr.is-extra { display: none; }
+.more { margin-top: 12px; }
+.more > summary { list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more[open] .more__show, .more:not([open]) .more__hide { display: none; }
+
+/* Confirmación en línea (sin JS) */
+.confirm summary { list-style: none; }
+.confirm summary::-webkit-details-marker { display: none; }
+.confirm[open] form {
+  position: absolute;
+  right: 24px;
+  z-index: 3;
+  width: 260px;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 30px -18px rgba(0, 0, 0, .35);
+}
+.confirm form p { margin: 0 0 10px; color: var(--ink); white-space: normal; }
+
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
+  .tabs { order: 3; width: 100%; margin-left: 0; overflow-x: auto; }
+  .topbar__session { margin-left: auto; }
+  .page { padding: 20px 14px 48px; }
+  .grid-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-form input, .grid-form select { width: 100%; min-width: 0; }
+  .grid-form .field--wide, .grid-form .form-foot { grid-column: span 2; }
+}
+
+/* En celular, con sesión iniciada, el rol junto a "Salir" reemplaza a la etiqueta "Recepción" del logo,
+   para que la barra quepa en una sola fila. */
+@media (max-width: 480px) {
+  .topbar:has(.topbar__session) .brand small { display: none; }
+}
+
+/* ---------------- Piezas y asignaciones ---------------- */
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.badge--warn { background: #FBF3E6; color: var(--rust); text-decoration: none; }
+a.badge--warn:hover { text-decoration: underline; }
+.warn { color: var(--rust); }
+
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 4px 2px 0;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font-size: .8125rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+span.room-chip:not(:has(form)) { padding-right: 10px; }
+.room-chip form { display: inline; margin: 0; }
+.room-chip button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
+  font-size: .9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.room-chip button:hover { background: var(--danger); }
+
+.unit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.unit + .unit { margin-top: 8px; }
+.unit__type { min-width: 120px; color: var(--ink); font-weight: 600; }
+.assign-form { display: inline-flex; gap: 6px; margin: 0; }
+.assign-form select { min-height: 32px; padding: 4px 8px; }
+.is-pending > td:first-child { box-shadow: inset 3px 0 0 var(--rust); }
+
+.inline-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.filters .field { gap: 4px; }
+.filters { align-items: end; }
+
+.table--rooms td { vertical-align: middle; }
+.table--rooms input[type="text"] { width: 90px; }
+.table--rooms select { min-height: 34px; padding: 4px 8px; }
+.table .actions { display: flex; gap: 6px; }
+.table td:has(> .actions) { vertical-align: middle; }
+.table .actions form { margin: 0; }
+.is-off td { background: #F6F4EF; }
+.is-off input, .is-off select { color: #8a8b85; }
+
+/* ---------------- Reservas (lista unificada) ---------------- */
+.collapsible > summary { list-style: none; }
+.collapsible > summary::-webkit-details-marker { display: none; }
+.collapsible:not([open]) { padding: 0; border: 0; background: none; }
+.collapsible[open] > summary { margin-bottom: 14px; }
+.collapsible > .muted { margin-top: 0; }
+#registrar { scroll-margin-top: 84px; }
+/* Habitación elegida en la tabla: ocupa el lugar de un campo, pero no se edita */
+.field__fixed { display: flex; align-items: center; min-height: 40px; padding: 8px 12px; border-radius: 10px; background: var(--sage); color: var(--green); }
+
+.filters .field--search { flex: 1 1 260px; }
+.filters .field--search input { width: 100%; }
+
+.table--reservations td { vertical-align: top; }
+.table--reservations td:first-child { white-space: nowrap; }
+.group-row th {
+  padding: 10px 14px;
+  background: #F8F3EA;
+  color: var(--green);
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.group-row th span { margin-left: 6px; color: var(--text); font-weight: 600; letter-spacing: 0; text-transform: none; }
+/* Tabla por noches: una fila por pieza, una columna por noche, con los estados del mapa */
+.nights-section { margin-top: 28px; scroll-margin-top: 76px; }
+.nights-section h2 { margin: 0; }
+.table--nights { min-width: 1120px; table-layout: fixed; }
+.table--nights th, .table--nights td { padding: 3px 2px; text-align: center; vertical-align: middle; }
+.table--nights thead th { padding-block: 10px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.table--nights thead th.is-today { background: var(--green); color: #fff; }
+.table--nights tr > th:first-child { position: sticky; left: 0; z-index: 1; width: 142px; padding: 6px 8px 6px 14px; text-align: left; }
+.table--nights tbody th, .table--nights tfoot th { background: var(--surface); }
+.table--nights tbody th a { display: block; color: var(--ink); font-weight: 800; text-decoration: none; }
+.table--nights tbody th a:hover { text-decoration: underline; }
+.table--nights tbody th small { display: block; color: var(--text); font-size: .6875rem; font-weight: 500; line-height: 1.3; }
+.table--nights tr.is-selected > th { background: var(--sage); }
+.table--nights tbody tr:last-child > * { border-bottom: 1px solid var(--line); }
+.table--nights tfoot th, .table--nights tfoot td { border-bottom: 0; font-size: .8125rem; }
+.table--nights tfoot td.has-missing { color: var(--rust); font-weight: 800; }
+.night {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 46px;
+  padding: 2px 1px;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+  text-decoration: none;
+}
+.night:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.night .map-room__flag { position: static; padding: 0 6px; font-size: .625rem; }
+/* Si la tabla no cabe, se desplaza hacia el lado con las noches un poco más anchas */
+@media (max-width: 1160px) {
+  .table--nights { min-width: 1230px; }
+}
+
+.status-cell { display: grid; justify-items: start; gap: 8px; }
+.arrival-form { margin: 0; }
+
+/* ---------------- Libro de novedades ---------------- */
+.alert--warn { background: #FBF3E6; color: var(--rust); }
+textarea { width: 100%; resize: vertical; line-height: 1.45; }
+.grid-form .field--full { grid-column: 1 / -1; }
+/* Novedad general: Turno y Recepcionista en una fila; el texto solo, abajo el botón */
+.grid-form--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-form--2 input, .grid-form--2 select { width: 100%; min-width: 0; }
+@media (max-width: 560px) {
+  .grid-form--2 { grid-template-columns: 1fr; }
+}
+.form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.table--logbook td:first-child, .table--logbook td:last-child { white-space: nowrap; }
+.table--logbook td:nth-child(2) { width: 100%; }
+.entry-text { min-width: 280px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------------- Bienvenida ---------------- */
+.welcome-report h3 { margin: 4px 0 2px; }
+.report-meta { margin: 0 0 12px; font-size: .875rem; }
+.report-text { min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--sand); line-height: 1.55; }
+.welcome-report__more { margin: 14px 0 0; font-size: .875rem; }
+
+/* ---------------- Mapa de piezas ---------------- */
+.map-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 40px; margin: 8px 0 28px; }
+.floor h2 { margin: 0 0 12px; font-size: 1rem; }
+.floor__grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 190px) 56px minmax(140px, 190px);
+  grid-auto-rows: minmax(116px, auto);
+  row-gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+/* Piezas y espacios vacíos se alternan: izquierda, derecha; el pasillo va al medio */
+.floor__grid > :nth-child(odd):not(.floor__hall) { grid-column: 1; }
+.floor__grid > :nth-child(even):not(.floor__hall) { grid-column: 3; }
+.map-slot { min-width: 0; }
+.floor__hall {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 10px;
+  border-radius: 10px;
+  background: #F3EEE4;
+}
+.floor__hall span {
+  color: var(--text);
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.map-room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+a.map-room:hover { box-shadow: 0 12px 24px -16px rgba(0, 0, 0, .4); transform: translateY(-1px); }
+a.map-room:focus-visible, .map-room[aria-current] { outline: 3px solid var(--green); outline-offset: 2px; }
+.map-room__number { font-size: 1.1875rem; font-weight: 800; line-height: 1.2; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.map-room__type { color: var(--text); font-size: .6875rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.map-room__state { margin-top: 6px; font-size: .8125rem; font-weight: 800; }
+.map-room__guest { overflow: hidden; font-size: .8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.map-room__until { color: var(--text); font-size: .75rem; }
+.map-room__flag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: .6875rem;
+  font-weight: 800;
+}
+
+/* Estados: pieza del mapa, noche de la tabla de Reservas, muestra de la leyenda e insignia del detalle */
+.map-room.is-free, .night.is-free, .map-swatch.is-free, .map-badge.is-free { border-color: #C9DDCF; background: #EEF5F0; }
+.map-room.is-staying, .night.is-staying, .map-swatch.is-staying, .map-badge.is-staying { border-color: #DDB59F; background: #F8E6DC; }
+.map-room.is-confirmed, .night.is-confirmed, .map-swatch.is-confirmed, .map-badge.is-confirmed { border-color: #E2C779; background: #FDF5DA; }
+.map-room.is-off, .night.is-off, .map-swatch.is-off, .map-badge.is-off {
+  border-color: #DCD9D1;
+  background: repeating-linear-gradient(45deg, #F4F2ED 0 8px, #ECE9E2 8px 16px);
+  color: #85867F;
+}
+.map-room.is-free .map-room__state, .night.is-free, .map-badge.is-free { color: var(--green); }
+.map-room.is-staying .map-room__state, .night.is-staying, .map-badge.is-staying { color: var(--rust); }
+.map-room.is-confirmed .map-room__state, .night.is-confirmed, .map-badge.is-confirmed { color: #7A5D0E; }
+.map-room.is-missing { border-style: dashed; background: transparent; color: #9A9B95; }
+.map-badge { border: 1px solid; font-size: .75rem; }
+
+/* Leyenda en una fila sobre el mapa (en pantallas angostas pasa a varias líneas) */
+.map-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 4px 0 16px; padding: 0; font-size: .875rem; list-style: none; }
+.map-legend li { display: flex; align-items: center; gap: 8px; }
+.map-swatch { flex: none; width: 18px; height: 18px; border: 1px solid; border-radius: 5px; }
+.map-legend .map-room__flag { position: static; }
+
+.map-detail { scroll-margin-top: 84px; }
+/* En celular la barra superior fija es más alta: los títulos no deben quedar debajo */
+@media (max-width: 760px) {
+  #registrar, .nights-section, .map-detail { scroll-margin-top: 170px; }
+}
+.map-detail h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+
+@media (max-width: 560px) {
+  .floor { width: 100%; }
+  .floor__grid { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); padding: 12px; }
+  .floor__hall { margin: 0 6px; }
+}
+/* Celulares angostos: el nombre de la pieza y la marca "Sale" caben en la misma línea */
+@media (max-width: 400px) {
+  .map-room__number { font-size: .9375rem; }
+  .map-room > .map-room__flag { top: 12px; right: 6px; padding: 0 6px; font-size: .625rem; }
+}

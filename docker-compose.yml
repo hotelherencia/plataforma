@@ -1,0 +1,23 @@
+# PostgreSQL solo para desarrollo local. En producción usa un Postgres administrado.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: hotel-herencia-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: herencia
+      POSTGRES_PASSWORD: herencia_dev
+      POSTGRES_DB: hotel_herencia
+    ports:
+      - "55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/sql/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U herencia -d hotel_herencia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
