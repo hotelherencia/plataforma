@@ -461,6 +461,32 @@ a.map-room:focus-visible, .map-room[aria-current] { outline: 3px solid var(--gre
 .map-swatch { flex: none; width: 18px; height: 18px; border: 1px solid; border-radius: 5px; }
 .map-legend .map-room__flag { position: static; }
 
+/* ---------------- Hoja de aseo ---------------- */
+.table-wrap + .form-foot { margin-top: 16px; }
+.yes-no { display: inline-flex; gap: 8px; }
+.yes-no label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #C9CCC3;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.yes-no label:has(:checked) { border-color: var(--green); background: var(--sage); }
+.table .yes-no input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--green); }
+.table--cleaning td small { white-space: nowrap; }
+/* En celular, Sí y No van uno sobre el otro para que se vean sin desplazar la tabla */
+@media (max-width: 560px) {
+  .table--cleaning th, .table--cleaning td { padding-inline: 8px; letter-spacing: 0; }
+  .yes-no { flex-direction: column; gap: 6px; }
+  .yes-no label { padding: 0 10px; }
+}
+
 .map-detail { scroll-margin-top: 84px; }
 /* En celular la barra superior fija es más alta: los títulos no deben quedar debajo */
 @media (max-width: 760px) {

@@ -1,4 +1,5 @@
 // Utilidades de test: usa SIEMPRE la base de prueba, nunca la de desarrollo, y no envía correos.
+import { inflateSync } from 'node:zlib';
 import { computeDv } from '../public/js/rut.js';
 
 if (!process.env.TEST_DATABASE_URL) {
@@ -81,4 +82,22 @@ export async function insertBooking({ checkIn, checkOut, rut, email, roomType = 
   );
   await query('INSERT INTO booking_items (booking_id, room_type, quantity) VALUES ($1, $2, $3)', [rows[0].id, roomType, quantity]);
   return rows[0].id;
+}
+
+/** Texto de un PDF creado con housekeepingPdf, una línea por cada texto escrito, y su cantidad de páginas. */
+export function pdfText(pdf) {
+  const raw = pdf.toString('latin1');
+  const streams = [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(([, body]) => {
+    const bytes = Buffer.from(body, 'latin1');
+    try {
+      return inflateSync(bytes).toString('latin1');
+    } catch {
+      return body; // sin comprimir
+    }
+  });
+  // WinAnsi: igual a latin1, salvo algunos signos (Node 22 no los traduce con TextDecoder)
+  const decode = (hex) => Buffer.from(hex, 'hex').toString('latin1').replaceAll('\x96', '–').replaceAll('\x85', '…');
+  const lines = streams.flatMap((s) => [...s.matchAll(/\[((?:<[0-9a-f]*>|[-\d.\s])+)\] TJ/g)].map(([, parts]) =>
+    [...parts.matchAll(/<([0-9a-f]*)>/g)].map(([, hex]) => decode(hex)).join('')));
+  return { text: lines.join('\n'), pages: raw.match(/\/Type \/Page\b/g).length };
 }

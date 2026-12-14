@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import { formatRut } from '../../public/js/rut.js';
 import { formatDate, addDays } from '../lib/dates.js';
 import { CHANNELS } from '../lib/channels.js';
+import { CLEANING_GROUPS, asksGuest } from '../lib/housekeeping.js';
 import { SHIFTS, shiftKey } from '../lib/logbook.js';
 import { ROLES, canAccess } from '../lib/roles.js';
 
@@ -303,9 +304,9 @@ function stayTable({ stays, today, hidden, empty }) {
     </div>`;
 }
 
-/** Nombre de una pieza en el mapa y en la tabla por noches: 5 → HAB-05. */
-const roomLabel = (number) => `HAB-${String(number).padStart(2, '0')}`;
-const shortType = (name) => String(name ?? '').replace('Habitación ', '');
+/** Nombre de una pieza en el mapa, la tabla por noches y la hoja de aseo: 5 → HAB-05. */
+export const roomLabel = (number) => `HAB-${String(number).padStart(2, '0')}`;
+export const shortType = (name) => String(name ?? '').replace('Habitación ', '');
 /** Huésped o, en una reserva por otro canal, el canal y su nota. */
 const occupant = (stay) => (stay.kind === 'booking' ? stay.guest : stay.label);
 
@@ -586,7 +587,7 @@ export function mapPage({ floors, rooms, missing, filters, stays, today, role, o
   });
 
   const body = `
-    <div class="page-head"><h1>Ocupación y Disponibilidad</h1></div>
+    <div class="page-head"><h1>Ocupación y Disponibilidad</h1><a class="btn btn--ghost" href="/admin/mapa/aseo${date !== today ? `?fecha=${esc(date)}` : ''}">Hoja de aseo</a></div>
     <form class="filters" method="get" action="/admin/mapa">
       <label class="field"><span>Noche del</span><input type="date" name="fecha" value="${esc(date)}"></label>
       ${filters.pieza ? `<input type="hidden" name="pieza" value="${esc(filters.pieza)}">` : ''}
@@ -603,6 +604,64 @@ export function mapPage({ floors, rooms, missing, filters, stays, today, role, o
       ${detail}
     </section>`;
   return layout({ title: 'Ocupación y Disponibilidad', active: 'mapa', body, role });
+}
+
+/* ------------------------------------------------------------------ */
+/* Hoja de aseo                                                        */
+
+/**
+ * Las piezas para hacer en el día y, en las que siguen ocupadas, la pregunta de si el huésped quiere
+ * aseo. Al enviarla se descarga el PDF (housekeeping-pdf.js). answers: respuestas ya dadas, por id de
+ * pieza; pending: las que faltaban al enviar.
+ */
+export function housekeepingPage({ date, rooms, unassigned, answers = {}, pending = [], today, role }) {
+  const mapUrl = `/admin/mapa${date !== today ? `?fecha=${date}` : ''}`;
+  const answer = (room) => {
+    if (!asksGuest(room)) return CLEANING_GROUPS[room.group].cleaning === 'revisar' ? 'Revisar' : 'Sí';
+    const option = (value, label) => `<label><input type="radio" name="aseo_${room.id}" value="${value}" required${answers[room.id] === value ? ' checked' : ''}>${label}</label>`;
+    return `<div class="yes-no" role="radiogroup" aria-label="¿Quiere aseo en ${esc(roomLabel(room.number))}?">${option('si', 'Sí')}${option('no', 'No')}</div>`;
+  };
+  const row = (room) => `<tr${pending.includes(room) ? ' class="is-pending"' : ''}>
+            <td><strong>${esc(roomLabel(room.number))}</strong><br><small class="muted">${esc(shortType(room.type_name))}</small></td>
+            <td>${[...new Set([room.lastNight, room.tonight])].filter(Boolean).map((stay) => `${esc(occupant(stay))} <small class="muted">${dayMonth(stay.checkIn)} → ${dayMonth(stay.checkOut)}</small>`).join('<br>')}${
+              room.lateArrival ? '<br><span class="badge badge--warn">Llegada sin registrar</span>' : ''}</td>
+            <td>${room.people.map(esc).join('<br>')}</td>
+            <td>${answer(room)}</td>
+          </tr>`;
+  const rows = Object.entries(CLEANING_GROUPS).map(([key, { label, help }]) => {
+    const list = rooms.filter((room) => room.group === key);
+    return list.length ? `<tr class="group-row"><th colspan="4">${label} <span>${plural(list.length, 'pieza', 'piezas')} · ${asksGuest({ group: key }) ? '¿el huésped quiere aseo?' : help}</span></th></tr>
+          ${list.map(row).join('')}` : '';
+  }).join('');
+
+  const form = `<form method="post" action="/admin/mapa/aseo/pdf">
+      <input type="hidden" name="fecha" value="${esc(date)}">
+      <div class="table-wrap">
+        <table class="table table--cleaning">
+          <thead><tr><th>Pieza</th><th>Huésped</th><th>Personas</th><th>Aseo</th></tr></thead>
+          <tbody>
+          ${rows}
+          </tbody>
+        </table>
+      </div>
+      <div class="form-foot">
+        <button class="btn btn--primary" type="submit">Descargar PDF</button>
+        <small class="muted">La hoja no lleva nombres. Las respuestas no se guardan: al salir de esta página hay que responder de nuevo.</small>
+      </div>
+    </form>`;
+
+  const body = `
+    <div class="page-head"><h1>Hoja de aseo</h1><a class="btn btn--ghost" href="${esc(mapUrl)}">← Volver al mapa</a></div>
+    <p class="muted">Piezas para hacer el <strong>${weekday(date)} ${formatDate(date)}</strong>: donde alguien durmió la noche anterior o llega alguien ese día. En las que siguen ocupadas, anota si el huésped quiere aseo y descarga la hoja para entregarla a la mucama.</p>
+    <form class="filters" method="get" action="/admin/mapa/aseo">
+      <label class="field"><span>Día</span><input type="date" name="fecha" value="${esc(date)}"></label>
+      <button class="btn btn--primary" type="submit">Ver</button>
+      <a class="btn btn--ghost" href="/admin/mapa/aseo">Hoy</a>
+    </form>
+    ${alerts({ error: pending.length ? `Falta anotar si quieren aseo en ${pending.map((room) => roomLabel(room.number)).join(', ')}.` : '' })}
+    ${unassigned ? '<p class="alert alert--warn" role="status">Hay reservas de la noche anterior o de esa noche sin pieza asignada: no salen en la hoja. <a href="/admin/reservas#sin-pieza">Asígnalas en Reservas</a>.</p>' : ''}
+    ${rooms.length ? form : '<p class="card">No hay piezas para hacer ese día.</p>'}`;
+  return layout({ title: 'Hoja de aseo', active: 'mapa', body, role });
 }
 
 /* ------------------------------------------------------------------ */

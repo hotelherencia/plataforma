@@ -45,6 +45,11 @@ Además, el sitio guarda las habitaciones para 3 personas (Triple y Matrimonial 
     | **En estadía** | Tiene una reserva esa noche y recepción registró su llegada |
     | **Disponible** | Sin reserva esa noche: se puede vender |
     | **No vendible** | En mantenimiento o "Fuera de servicio" en Habitaciones |
+  - **Hoja de aseo** (`/admin/mapa/aseo`, botón sobre el mapa): las piezas para hacer en el día elegido, en un PDF tamaño carta para imprimir y entregar a la mucama. La pueden sacar los dos roles.
+    - Salen las piezas donde alguien durmió la noche anterior o llega alguien ese día, en este orden: las que se desocupan y reciben a otro huésped (para hacerlas primero), las que se desocupan, las que siguen ocupadas y las vacías que reciben a alguien (para revisarlas).
+    - En las que siguen ocupadas, recepción anota antes si el huésped quiere aseo (**Sí** o **No**). Es obligatorio en todas, y las que dicen No también salen en la hoja. Las respuestas no se guardan: al salir de la página hay que responder de nuevo.
+    - La hoja trae la cantidad de personas, una casilla **Hecha** y espacio para observaciones. No lleva nombres ni datos de contacto. La reserva no dice cuántas personas hay en cada pieza: si tiene varias sale "4 en 2 piezas", y por otros canales, la capacidad ("hasta 2").
+    - No salen las reservas sin pieza asignada (la página lo avisa) ni la pieza que dejó un huésped al cambiarse a otra.
   - **Registrar llegada:** botón en la fila de la reserva (aquí y en Reservas), desde el día de llegada y con todas sus piezas asignadas. Vale para la reserva completa y se conserva al cambiar al huésped de pieza. **Anular llegada…** la deshace.
 - **Reservas:** el estado de cada habitación en **14 noches**, con las reservas del sitio web y las de otros canales.
   - **Tabla por noches:** una fila por habitación (`HAB-01`, con su tipo y capacidad) y una columna por fecha, desde hoy y navegable de 14 en 14. Usa los mismos estados, colores y marca "Sale" del mapa. Al pasar el mouse por una noche se ven el huésped, el código y las fechas. La última fila, **Sin pieza asignada**, cuenta las piezas vendidas que todavía no tienen número.
@@ -144,10 +149,12 @@ server/
   lib/admin-data.js reservas por otros canales, inventario y listados
   lib/channels.js  canales de venta (Booking.com, Airbnb, Teléfono, Físico, Otro)
   lib/floorplan.js plano de las piezas para la pestaña Ocupación y Disponibilidad
+  lib/housekeeping.js hoja de aseo: piezas para hacer en un día
   lib/logbook.js   libro de novedades: turnos y novedad general de cada turno
   lib/mailer.js    correos
   lib/roles.js     roles del panel (Administrador, Recepcionista) y sus pestañas
   routes/          API pública y panel
+  views/           páginas del panel y hoja de aseo en PDF
 test/              tests (node:test)
 maqueta/           capturas del diseño original
 ```
