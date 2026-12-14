@@ -470,7 +470,7 @@ test('panel: el mapa muestra las piezas de ambos pisos y, al hacer clic, sus res
   assert.match(html, /<a class="map-room is-free" href="\/admin\/mapa\?pieza=6#detalle"/);
   assert.match(html, /<a class="map-room is-confirmed" href="\/admin\/mapa\?pieza=12#detalle" aria-label="HAB-12: Confirmada">/);
   assert.match(html, /<a class="map-room is-free" href="\/admin\/mapa\?pieza=13#detalle"/);
-  assert.match(html, /Haz clic en una pieza para ver sus reservas\./);
+  assert.match(html, /Haz clic en una pieza para registrar una reserva o ver las suyas\./);
 
   // Cada pieza muestra el nombre de su estado (la 13, fuera de servicio)
   const estados = (h) => Object.fromEntries(
@@ -717,4 +717,103 @@ test('panel: una noche libre de la tabla abre el formulario con la habitación y
   for (const qs of [`pieza=2&nueva=${ayer}`, 'pieza=2&nueva=mañana', `nueva=${hoy}`, `pieza=99&nueva=${hoy}`]) {
     assert.match(formulario(await page(`/admin/reservas?${qs}`)), /^<details id="registrar" class="card collapsible">/, qs);
   }
+});
+
+test('panel: al hacer clic en una pieza del mapa, ambos roles pueden registrarle una reserva', async () => {
+  const hoy = todayInChile();
+  const en = (n) => addDays(hoy, n);
+  // Sesión firmada aquí, como en el test anterior: no gasta ingresos del límite
+  const sesion = (rol) => {
+    const datos = `${rol}.${Date.now() + 3_600_000}`;
+    return `hh_admin=${datos}.${createHmac('sha256', process.env.SESSION_SECRET).update(datos).digest('base64url')}`;
+  };
+  const pagina = async (cookie, qs) => (await fetch(`${base}/admin/mapa${qs}`, { headers: { cookie } })).text();
+  const detalle = (html) => html.match(/<section id="detalle"[\s\S]*?<\/section>/)[0];
+  const formulario = (html) => detalle(html).match(/<details id="registrar"[\s\S]*?<\/form>/)?.[0];
+  const abierto = (f) => /^<details id="registrar" class="card collapsible" open>/.test(f);
+  /** Lo que enviaría el navegador, sin el canal (hay que elegirlo). */
+  const valores = (f) => Object.fromEntries([...f.matchAll(/<input [^>]*name="([^"]+)"[^>]*?value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  const fechas = (f) => [valores(f).desde, valores(f).hasta];
+  const enviar = (cookie, fields) =>
+    fetch(`${base}/admin/reservas/otros-canales`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields),
+    });
+  const bloqueos = async () => (await query('SELECT count(*)::int AS n FROM blocks')).rows[0].n;
+
+  for (const rol of ['recepcion', 'admin']) {
+    await query('TRUNCATE room_assignments, booking_items, bookings, blocks RESTART IDENTITY CASCADE');
+    await query('DELETE FROM rooms');
+    await query(`INSERT INTO rooms (number, room_type, active) VALUES ('1', 'doble', true), ('2', 'doble', true), ('3', 'single', false)`);
+    const cookie = sesion(rol);
+
+    // Sin pieza elegida no hay formulario; con una libre, abierto con la habitación, hoy y una noche
+    assert.equal(formulario(await pagina(cookie, '')), undefined, rol);
+    let f = formulario(await pagina(cookie, '?pieza=1'));
+    assert.ok(abierto(f), rol);
+    assert.match(f, /<strong class="field__fixed">HAB-01 · Doble<\/strong>/);
+    assert.deepEqual(fechas(f), [hoy, en(1)]);
+    assert.match(f, /<select name="canal" required>/);
+    assert.match(f, /name="nota"/);
+    assert.doesNotMatch(f, /name="(tipo|cantidad)"/, 'la habitación reemplaza a Tipo y Cantidad');
+    assert.match(f, /<a class="btn btn--ghost" href="\/admin\/mapa">Cancelar<\/a>/);
+
+    // Registrar cambiando la salida: vuelve al mapa con la pieza, ya asignada, y el formulario cerrado
+    const datos = valores(f);
+    let res = await enviar(cookie, { ...datos, canal: 'telefono', hasta: en(2), nota: 'Sra. Díaz' });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), '/admin/mapa?pieza=1&ok=otro-canal-registrada');
+    const { rows } = await query(
+      `SELECT r.number, b.channel, b.room_type, b.quantity, b.note, b.start_date::text AS desde, b.end_date::text AS hasta
+       FROM blocks b JOIN room_assignments ra ON ra.block_id = b.id JOIN rooms r ON r.id = ra.room_id`
+    );
+    assert.deepEqual(rows, [{ number: '1', channel: 'telefono', room_type: 'doble', quantity: 1, note: 'Sra. Díaz', desde: hoy, hasta: en(2) }]);
+    let html = await pagina(cookie, '?pieza=1&ok=otro-canal-registrada');
+    assert.match(html, /Reserva por otro canal registrada\./);
+    assert.match(html, /aria-label="HAB-01: Confirmada"/);
+    assert.match(detalle(html), /Sra\. Díaz/);
+
+    // Ocupada: cerrado, y propone el día en que se desocupa
+    f = formulario(html);
+    assert.ok(!abierto(f));
+    assert.deepEqual(fechas(f), [en(2), en(3)]);
+
+    // Si choca: no se registra, y vuelve al mapa abierto, con el motivo y lo escrito
+    res = await enviar(cookie, { ...datos, canal: 'airbnb', desde: en(1), hasta: en(4), nota: 'HMX "2"' });
+    assert.equal(res.status, 422);
+    html = await res.text();
+    assert.match(html, /<a href="\/admin\/mapa" aria-current="page">/);
+    f = formulario(html);
+    assert.ok(abierto(f));
+    assert.match(f, /La pieza 1 ya está ocupada en alguna de esas noches\./);
+    assert.match(f, /<select name="canal" required autofocus>/);
+    assert.match(f, /<option value="airbnb" selected>/);
+    assert.deepEqual([...fechas(f), valores(f).nota], [en(1), en(4), 'HMX &quot;2&quot;']);
+    assert.equal(await bloqueos(), 1);
+  }
+
+  const cookie = sesion('recepcion');
+  // Otra noche del mapa: esa es la llegada, y al registrar se vuelve a esa noche
+  let f = formulario(await pagina(cookie, `?fecha=${en(5)}&pieza=2`));
+  assert.ok(abierto(f));
+  assert.deepEqual(fechas(f), [en(5), en(6)]);
+  assert.ok(f.includes(`href="/admin/mapa?fecha=${en(5)}">Cancelar</a>`));
+  let res = await enviar(cookie, { ...valores(f), canal: 'booking' });
+  assert.equal(res.headers.get('location'), `/admin/mapa?fecha=${en(5)}&pieza=2&ok=otro-canal-registrada`);
+
+  // Una noche pasada: cerrado, y la llegada nunca es antes de hoy
+  f = formulario(await pagina(cookie, `?fecha=${en(-3)}&pieza=2`));
+  assert.ok(!abierto(f));
+  assert.deepEqual(fechas(f), [hoy, en(1)]);
+
+  // Fuera de servicio o inexistente: sin formulario, y si igual se envía, el error se ve en el aviso del mapa
+  assert.equal(formulario(await pagina(cookie, '?pieza=3')), undefined);
+  assert.equal(formulario(await pagina(cookie, '?pieza=99')), undefined);
+  const antes = await bloqueos();
+  res = await enviar(cookie, { canal: 'booking', pieza: '3', desde: hoy, hasta: en(1), volver: 'mapa', f_fecha: hoy, f_pieza: '3' });
+  assert.equal(res.status, 422);
+  assert.match(await res.text(), /role="alert">La pieza no existe o está fuera de servicio\.<\/p>/);
+  assert.equal(await bloqueos(), antes);
 });
