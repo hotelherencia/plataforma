@@ -277,10 +277,9 @@ const reservationsAction = (fn, ok, errorKey = 'error') => async (req, res, next
     res.redirect(toMap ? mapaUrl(filters, ok) : reservasUrl(filters, ok));
   } catch (err) {
     try {
-      if (toMap) return await renderMap(res, filters, { error: errorMessage(err) }, 422);
       // Con error en el formulario de otros canales, se vuelve a mostrar con lo ingresado
       const form = errorKey === 'channelError' ? req.body : undefined;
-      await renderReservations(res, filters, { [errorKey]: errorMessage(err), form }, 422);
+      await (toMap ? renderMap : renderReservations)(res, filters, { [errorKey]: errorMessage(err), form }, 422);
     } catch (e) {
       next(e);
     }

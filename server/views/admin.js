@@ -331,14 +331,50 @@ const legend = () => `<ul class="map-legend" aria-label="Leyenda">
 
 /**
  * Reservas de la pieza elegida, con sus acciones (bajo el mapa y bajo la tabla por noches).
- * pieza: el número pedido en la URL; room: la pieza, o null si no existe; title: HTML del título.
+ * pieza: el número pedido en la URL; room: la pieza, o null si no existe; title: HTML del título;
+ * form: HTML del formulario para registrar una reserva (solo en el mapa).
  */
-function roomDetail({ pieza, room, title, hint, stays, today, hidden }) {
+function roomDetail({ pieza, room, title, hint, stays, today, hidden, form = '' }) {
   if (!pieza) return `<p class="muted">${hint}</p>`;
   if (!room) return `<p class="alert alert--error">${esc(roomLabel(pieza))} no existe.</p>`;
-  return `<h2>${title}</h2>
+  return `<h2>${title}</h2>${form}
       <p class="muted">Reserva actual y próximas asignadas a esta pieza.</p>
       ${stayTable({ stays, today, hidden, empty: `${esc(roomLabel(room.number))} no tiene reservas vigentes.` })}`;
+}
+
+/**
+ * Formulario para registrar una reserva por otro canal, en Reservas y en el detalle de una pieza del mapa.
+ * room: la pieza elegida, que reemplaza a Tipo y Cantidad (null: se registra por tipo, con types).
+ * form: valores de los campos; open: desplegado; cancelUrl: adónde lleva Cancelar (solo con room).
+ * Con error, el foco va al primer campo: en el mapa el formulario está bajo el plano y así queda a la vista.
+ */
+function channelForm({ room = null, types = [], form, hidden, open, error, cancelUrl, today, role }) {
+  return `
+    <details id="registrar" class="card collapsible"${open ? ' open' : ''}>
+      <summary class="btn btn--primary">+ Registrar reserva</summary>
+      <p class="muted">Habitaciones vendidas por Booking.com, Airbnb, teléfono, en forma física u otros canales, para que el sitio no las ofrezca. ${canAccess(role, 'habitaciones')
+        ? 'Para sacar una pieza de servicio, márcala "Fuera de servicio" en <a href="/admin/habitaciones">Habitaciones</a>.'
+        : 'Para sacar una pieza de servicio, pídeselo a un Administrador: se marca "Fuera de servicio" en Habitaciones.'}</p>
+      ${alerts({ error })}
+      <form method="post" action="/admin/reservas/otros-canales" class="grid-form">${hidden}
+        <label class="field"><span>Canal</span>
+          <select name="canal" required${error ? ' autofocus' : ''}>
+            <option value=""${form.canal ? '' : ' selected'} disabled>Elige un canal</option>
+            ${Object.entries(CHANNELS).map(([slug, name]) => `<option value="${esc(slug)}"${form.canal === slug ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+          </select>
+        </label>
+        ${room
+          ? `<div class="field"><span>Habitación</span><input type="hidden" name="pieza" value="${esc(room.number)}"><strong class="field__fixed">${esc(roomLabel(room.number))} · ${esc(shortType(room.type_name))}</strong></div>`
+          : `<label class="field"><span>Tipo</span>
+          <select name="tipo" required>${types.map((t) => `<option value="${esc(t.slug)}"${form.tipo === t.slug ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+        </label>`}
+        <label class="field"><span>Desde (llegada)</span><input type="date" name="desde" min="${today}" value="${esc(form.desde)}" required></label>
+        <label class="field"><span>Hasta (salida)</span><input type="date" name="hasta" min="${today}" value="${esc(form.hasta)}" required></label>
+        ${room ? '' : `<label class="field"><span>Cantidad</span><input type="number" name="cantidad" min="1" value="${esc(form.cantidad || 1)}" required></label>`}
+        <label class="field field--wide"><span>Nota (opcional)</span><input type="text" name="nota" maxlength="200" value="${esc(form.nota)}" placeholder="Ej.: N.º de reserva 4521, nombre del huésped"></label>
+        <div class="form-foot"><button class="btn btn--primary" type="submit">Registrar</button>${room ? `<a class="btn btn--ghost" href="${esc(cancelUrl)}">Cancelar</a>` : ''}</div>
+      </form>
+    </details>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -444,39 +480,16 @@ export function reservationsPage({ stays, types, calendar, filters, today, role,
     </section>`;
   };
 
-  // Desde una noche libre de la tabla la pieza viene elegida: reemplaza a Tipo y Cantidad
+  // Desde una noche libre de la tabla la pieza viene elegida
   const formRoom = (form.pieza && calendar?.rooms.find((r) => r.number === form.pieza)) || null;
-  const channelForm = `
-    <details id="registrar" class="card collapsible"${channelError || formRoom ? ' open' : ''}>
-      <summary class="btn btn--primary">+ Registrar reserva</summary>
-      <p class="muted">Habitaciones vendidas por Booking.com, Airbnb, teléfono, en forma física u otros canales, para que el sitio no las ofrezca. ${canAccess(role, 'habitaciones')
-        ? 'Para sacar una pieza de servicio, márcala "Fuera de servicio" en <a href="/admin/habitaciones">Habitaciones</a>.'
-        : 'Para sacar una pieza de servicio, pídeselo a un Administrador: se marca "Fuera de servicio" en Habitaciones.'}</p>
-      ${alerts({ error: channelError })}
-      <form method="post" action="/admin/reservas/otros-canales" class="grid-form">${hidden}
-        <label class="field"><span>Canal</span>
-          <select name="canal" required>
-            <option value=""${form.canal ? '' : ' selected'} disabled>Elige un canal</option>
-            ${Object.entries(CHANNELS).map(([slug, name]) => `<option value="${esc(slug)}"${form.canal === slug ? ' selected' : ''}>${esc(name)}</option>`).join('')}
-          </select>
-        </label>
-        ${formRoom
-          ? `<div class="field"><span>Habitación</span><input type="hidden" name="pieza" value="${esc(formRoom.number)}"><strong class="field__fixed">${esc(roomLabel(formRoom.number))} · ${esc(shortType(formRoom.type_name))}</strong></div>`
-          : `<label class="field"><span>Tipo</span>
-          <select name="tipo" required>${types.map((t) => `<option value="${esc(t.slug)}"${form.tipo === t.slug ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
-        </label>`}
-        <label class="field"><span>Desde (llegada)</span><input type="date" name="desde" min="${today}" value="${esc(form.desde)}" required></label>
-        <label class="field"><span>Hasta (salida)</span><input type="date" name="hasta" min="${today}" value="${esc(form.hasta)}" required></label>
-        ${formRoom ? '' : `<label class="field"><span>Cantidad</span><input type="number" name="cantidad" min="1" value="${esc(form.cantidad || 1)}" required></label>`}
-        <label class="field field--wide"><span>Nota (opcional)</span><input type="text" name="nota" maxlength="200" value="${esc(form.nota)}" placeholder="Ej.: N.º de reserva 4521, nombre del huésped"></label>
-        <div class="form-foot"><button class="btn btn--primary" type="submit">Registrar</button>${formRoom ? `<a class="btn btn--ghost" href="${esc(url({}, '#noches'))}">Cancelar</a>` : ''}</div>
-      </form>
-    </details>`;
 
   const body = `
     <div class="page-head"><h1>Reservas</h1></div>
     <p class="muted">Estado de cada habitación por noche, con las reservas del sitio web y de otros canales. Haz clic en una noche <strong>Disponible</strong> para registrar una reserva, o en una habitación para ver las suyas, registrar una llegada o cancelar.</p>
-    ${channelForm}
+    ${channelForm({
+      room: formRoom, types, form, hidden, today, role,
+      open: Boolean(channelError || formRoom), error: channelError, cancelUrl: url({}, '#noches'),
+    })}
     ${alerts({ ok, error })}
     <form class="filters" method="get" action="/admin/reservas">
       <label class="field field--search"><span>Buscar</span><input type="search" name="q" value="${esc(filters.q)}" placeholder="Código, nombre, RUT, correo o nota"></label>
@@ -502,7 +515,7 @@ export function reservationsPage({ stays, types, calendar, filters, today, role,
 /* ------------------------------------------------------------------ */
 /* Mapa de piezas                                                      */
 
-export function mapPage({ floors, rooms, missing, filters, stays, today, role, ok, error }) {
+export function mapPage({ floors, rooms, missing, filters, stays, today, role, ok, error, channelError, form }) {
   const date = filters.fecha;
   const byNumber = new Map(rooms.map((r) => [r.number, r]));
   const selected = filters.pieza ? byNumber.get(filters.pieza) ?? null : null;
@@ -546,11 +559,30 @@ export function mapPage({ floors, rooms, missing, filters, stays, today, role, o
     </section>`).join('');
 
   const state = selected && roomState(selected);
+  const hidden = selected && `<input type="hidden" name="volver" value="mapa"><input type="hidden" name="f_fecha" value="${esc(date)}"><input type="hidden" name="f_pieza" value="${esc(selected.number)}">`;
+
+  // Una pieza fuera de servicio no se puede vender: no lleva formulario, y su error va en el aviso general
+  const canRegister = Boolean(selected?.active);
+  /**
+   * Registrar una reserva en la pieza elegida: llegada la noche del mapa o, si está ocupada, el día en
+   * que se desocupa (nunca antes de hoy), por una noche. Abierto si está libre, salvo tras otra acción (ok).
+   */
+  const registerForm = () => {
+    const from = selected.stay?.checkOut ?? date;
+    const desde = from < today ? today : from;
+    return channelForm({
+      room: selected, form: form ?? { desde, hasta: addDays(desde, 1) }, hidden, today, role,
+      open: Boolean(channelError || (state === ROOM_STATES.free && date >= today && !ok)),
+      error: channelError, cancelUrl: url({ pieza: '' }),
+    });
+  };
+
   const detail = roomDetail({
     pieza: filters.pieza, room: selected, stays, today,
     title: selected && `${esc(roomLabel(selected.number))} · ${esc(shortType(selected.type_name))} <span class="badge map-badge ${state.cls}">${state.label}</span>`,
-    hint: 'Haz clic en una pieza para ver sus reservas.',
-    hidden: selected && `<input type="hidden" name="volver" value="mapa"><input type="hidden" name="f_fecha" value="${esc(date)}"><input type="hidden" name="f_pieza" value="${esc(selected.number)}">`,
+    hint: 'Haz clic en una pieza para registrar una reserva o ver las suyas.',
+    hidden,
+    form: canRegister ? registerForm() : '',
   });
 
   const body = `
@@ -561,7 +593,7 @@ export function mapPage({ floors, rooms, missing, filters, stays, today, role, o
       <button class="btn btn--primary" type="submit">Ver</button>
       <a class="btn btn--ghost" href="${esc(url({ fecha: today }))}">Hoy</a>
     </form>
-    ${alerts({ ok, error })}
+    ${alerts({ ok, error: canRegister ? error : error ?? channelError })}
     ${missing ? `<p class="alert alert--warn" role="status">Hay ${plural(missing, 'pieza', 'piezas')} sin asignar esa noche: no aparece${missing === 1 ? '' : 'n'} en el mapa. <a href="/admin/reservas#sin-pieza">Asígnalas en Reservas</a>.</p>` : ''}
     ${legend()}
     <div class="map-layout">
