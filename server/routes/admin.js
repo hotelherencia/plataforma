@@ -7,9 +7,11 @@ import { createBlock, deleteBlock, listRoomTypes, updateRoomType } from '../lib/
 import { addDays, isISODate, todayInChile } from '../lib/dates.js';
 import { assignRoom, createRoom, deleteRoom, listRooms, listStays, registerArrival, roomCalendar, roomMap, unassignRoom, undoArrival, updateRoom } from '../lib/rooms.js';
 import { FLOORS } from '../lib/floorplan.js';
+import { housekeepingList, readCleaningAnswers } from '../lib/housekeeping.js';
 import { createReport, listShifts, shiftStatus, welcomeReport } from '../lib/logbook.js';
 import { ROLES, canAccess } from '../lib/roles.js';
 import * as views from '../views/admin.js';
+import { housekeepingPdf } from '../views/housekeeping-pdf.js';
 
 const router = Router();
 router.use(express.urlencoded({ extended: false, limit: '10kb' }));
@@ -260,6 +262,35 @@ async function renderMap(res, filters, extra = {}, status = 200) {
 router.get('/mapa', async (req, res, next) => {
   try {
     await renderMap(res, readMapFilters(req.query), { ok: req.query.ok });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ---------------- Hoja de aseo: piezas para hacer en el día, en PDF para la mucama ---------------- */
+
+const sendHousekeeping = (res, data, status = 200) =>
+  res.status(status).send(views.housekeepingPage({ ...data, today: todayInChile(), role: res.locals.role }));
+
+router.get('/mapa/aseo', async (req, res, next) => {
+  try {
+    const { fecha: date } = readMapFilters(req.query);
+    sendHousekeeping(res, { date, ...await housekeepingList({ date }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// La lista se calcula de nuevo al descargar: si cambió y falta alguna respuesta, no se
+// imprime una hoja incompleta, sino que se vuelve al formulario con lo ya respondido.
+router.post('/mapa/aseo/pdf', async (req, res, next) => {
+  try {
+    const { fecha: date } = readMapFilters(req.body);
+    const list = await housekeepingList({ date });
+    const { answers, pending } = readCleaningAnswers(list.rooms, req.body);
+    if (!list.rooms.length || pending.length) return sendHousekeeping(res, { date, ...list, answers, pending }, 422);
+    const pdf = await housekeepingPdf({ date, rooms: list.rooms, answers });
+    res.attachment(`aseo-${date}.pdf`).send(pdf);
   } catch (err) {
     next(err);
   }

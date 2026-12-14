@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { resetDb, rutFor, companionsFor } from './helpers.js';
+import { resetDb, rutFor, companionsFor, pdfText } from './helpers.js';
 
 process.env.RATE_LIMIT_BOOKINGS = '1000';
 process.env.ADMIN_PASSWORD = 'clave-de-prueba';
@@ -816,4 +816,78 @@ test('panel: al hacer clic en una pieza del mapa, ambos roles pueden registrarle
   assert.equal(res.status, 422);
   assert.match(await res.text(), /role="alert">La pieza no existe o está fuera de servicio\.<\/p>/);
   assert.equal(await bloqueos(), antes);
+});
+
+test('panel: hoja de aseo, con la respuesta de cada huésped, en PDF y para ambos roles', async () => {
+  const hoy = todayInChile();
+  const en = (n) => addDays(hoy, n);
+  await query('TRUNCATE room_assignments, booking_items, bookings, blocks RESTART IDENTITY CASCADE');
+  await query('DELETE FROM rooms');
+  await query(`INSERT INTO rooms (number, room_type) VALUES ('1', 'doble'), ('2', 'doble'), ('3', 'doble'), ('4', 'doble')`);
+  const id = Object.fromEntries((await query('SELECT number, id FROM rooms')).rows.map((r) => [r.number, Number(r.id)]));
+  // La 1 y la 2 siguen ocupadas, la 3 se desocupa hoy y la 4 está libre
+  for (const [pieza, desde, hasta] of [['1', -1, 2], ['2', -2, 1], ['3', -1, 0]]) {
+    const { rows: [b] } = await query(
+      `INSERT INTO blocks (channel, room_type, start_date, end_date, quantity, note, arrived_at) VALUES ('telefono', 'doble', $1, $2, 1, $3, now()) RETURNING id`,
+      [en(desde), en(hasta), `Sra. <Díaz> ${pieza}`]
+    );
+    await query('INSERT INTO room_assignments (room_id, block_id) VALUES ($1, $2)', [id[pieza], b.id]);
+  }
+  const sesion = (rol) => {
+    const datos = `${rol}.${Date.now() + 3_600_000}`;
+    return `hh_admin=${datos}.${createHmac('sha256', process.env.SESSION_SECRET).update(datos).digest('base64url')}`;
+  };
+  const enviar = (fields, cookie = sesion('recepcion')) =>
+    fetch(`${base}/admin/mapa/aseo/pdf`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields),
+    });
+  const get = (path, cookie = sesion('recepcion')) => fetch(base + path, { headers: { cookie }, redirect: 'manual' });
+  const preguntas = (html) => [...new Set([...html.matchAll(/type="radio" name="aseo_(\d+)"/g)].map((m) => Number(m[1])))];
+
+  for (const rol of ['recepcion', 'admin']) {
+    const cookie = sesion(rol);
+    assert.match(await (await get('/admin/mapa', cookie)).text(), /href="\/admin\/mapa\/aseo">Hoja de aseo<\/a>/);
+    const html = await (await get('/admin/mapa/aseo', cookie)).text();
+    assert.match(html, /<a href="\/admin\/mapa" aria-current="page">/);
+    assert.deepEqual(preguntas(html), [id[1], id[2]], 'solo pregunta en las que siguen ocupadas');
+    assert.doesNotMatch(html, / checked/, 'sin respuesta marcada de antemano');
+    assert.match(html, /Sra\. &lt;Díaz&gt; 3/, 'en pantalla sí se ve el huésped, escapado');
+    assert.doesNotMatch(html, /HAB-04/);
+
+    const res = await enviar({ fecha: hoy, [`aseo_${id[1]}`]: 'si', [`aseo_${id[2]}`]: 'no' }, cookie);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    assert.equal(res.headers.get('content-disposition'), `attachment; filename=aseo-${hoy}.pdf`);
+    const { text } = pdfText(Buffer.from(await res.arrayBuffer()));
+    assert.match(text, /HAB-03\nDoble\nhasta 2\nSÍ\n[\s\S]*HAB-01\nDoble\nhasta 2\nSÍ\nHAB-02\nDoble\nhasta 2\nNO$/);
+    assert.doesNotMatch(text, /Díaz|HAB-04/);
+  }
+
+  // Falta una respuesta: no hay PDF, y la página vuelve con lo respondido y la pieza que falta
+  let res = await enviar({ fecha: hoy, [`aseo_${id[2]}`]: 'no' });
+  assert.equal(res.status, 422);
+  let html = await res.text();
+  assert.match(html, /role="alert">Falta anotar si quieren aseo en HAB-01\.<\/p>/);
+  assert.ok(html.includes(`name="aseo_${id[2]}" value="no" required checked>`));
+  assert.equal(html.match(/ checked/g).length, 1);
+
+  // Otro día: conserva la fecha del mapa. Mañana se desocupa la 2 y solo se pregunta por la 1
+  assert.ok((await (await get(`/admin/mapa?fecha=${en(1)}`)).text()).includes(`href="/admin/mapa/aseo?fecha=${en(1)}">Hoja de aseo</a>`));
+  html = await (await get(`/admin/mapa/aseo?fecha=${en(1)}`)).text();
+  assert.deepEqual(preguntas(html), [id[1]]);
+  assert.ok(html.includes(`<input type="hidden" name="fecha" value="${en(1)}">`));
+
+  // Un día sin piezas para hacer no tiene formulario ni PDF
+  assert.doesNotMatch(await (await get(`/admin/mapa/aseo?fecha=${en(20)}`)).text(), /Descargar PDF/);
+  res = await enviar({ fecha: en(20) });
+  assert.equal(res.status, 422);
+  assert.match(await res.text(), /No hay piezas para hacer ese día\./);
+
+  // Sin sesión
+  for (const r of [await get('/admin/mapa/aseo', ''), await enviar({ fecha: hoy }, '')]) {
+    assert.equal(r.headers.get('location'), '/admin/login');
+  }
 });
